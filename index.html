@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Workflow Builder</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a1a1a;
+            color: #ffffff;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .workflow-container {
+            display: flex;
+            height: 100vh;
+        }
+
+        .sidebar {
+            width: 280px;
+            background: #2a2a2a;
+            border-right: 1px solid #404040;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .sidebar h3 {
+            margin-bottom: 20px;
+            color: #e0e0e0;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .node-category {
+            margin-bottom: 25px;
+        }
+
+        .category-title {
+            color: #b0b0b0;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+            font-weight: 500;
+        }
+
+        .node-item {
+            display: flex;
+            align-items: center;
+            padding: 12px 16px;
+            margin: 8px 0;
+            background: #363636;
+            border: 1px solid #484848;
+            border-radius: 8px;
+            cursor: grab;
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+
+        .node-item:hover {
+            background: #404040;
+            border-color: #5a5a5a;
+            transform: translateY(-1px);
+        }
+
+        .node-item:active {
+            cursor: grabbing;
+        }
+
+        .node-icon {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            margin-right: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .node-icon.trigger { background: #4ade80; color: #000; }
+        .node-icon.action { background: #60a5fa; color: #000; }
+        .node-icon.transform { background: #f59e0b; color: #000; }
+        .node-icon.output { background: #ef4444; color: #fff; }
+
+        .node-name {
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .canvas-container {
+            flex: 1;
+            position: relative;
+            background: #1a1a1a;
+            background-image: 
+                radial-gradient(circle, #333 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        .canvas {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .workflow-node {
+            position: absolute;
+            width: 200px;
+            background: #2a2a2a;
+            border: 2px solid #404040;
+            border-radius: 12px;
+            padding: 16px;
+            cursor: move;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .workflow-node:hover {
+            border-color: #5a5a5a;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+        }
+
+        .workflow-node.selected {
+            border-color: #60a5fa;
+            box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.2);
+        }
+
+        .workflow-node.dragging {
+            opacity: 0.8;
+            z-index: 1000;
+        }
+
+        .node-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .node-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-left: 12px;
+        }
+
+        .node-description {
+            font-size: 12px;
+            color: #b0b0b0;
+            line-height: 1.4;
+        }
+
+        .connection-point {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #404040;
+            border: 2px solid #666;
+            position: absolute;
+            cursor: crosshair;
+            transition: all 0.2s ease;
+        }
+
+        .connection-point:hover {
+            background: #60a5fa;
+            border-color: #60a5fa;
+            transform: scale(1.2);
+        }
+
+        .input-point {
+            left: -6px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .output-point {
+            right: -6px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .drop-zone {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+        }
+
+        .drop-zone.active {
+            background: rgba(96, 165, 250, 0.1);
+            border: 2px dashed #60a5fa;
+        }
+
+        .toolbar {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            z-index: 100;
+        }
+
+        .toolbar button {
+            padding: 8px 12px;
+            background: #2a2a2a;
+            border: 1px solid #404040;
+            border-radius: 6px;
+            color: #e0e0e0;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.2s ease;
+        }
+
+        .toolbar button:hover {
+            background: #363636;
+            border-color: #5a5a5a;
+        }
+
+        svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .connection-line {
+            stroke: #60a5fa;
+            stroke-width: 2;
+            fill: none;
+            marker-end: url(#arrowhead);
+        }
+    </style>
+</head>
+<body>
+    <div class="workflow-container">
+        <div class="sidebar">
+            <h3>Workflow Nodes</h3>
+            
+            <div class="node-category">
+                <div class="category-title">Triggers</div>
+                <div class="node-item" draggable="true" data-node-type="webhook">
+                    <div class="node-icon trigger">🔗</div>
+                    <div class="node-name">Webhook</div>
+                </div>
+                <div class="node-item" draggable="true" data-node-type="schedule">
+                    <div class="node-icon trigger">⏰</div>
+                    <div class="node-name">Schedule</div>
+                </div>
+            </div>
+
+            <div class="node-category">
+                <div class="category-title">Actions</div>
+                <div class="node-item" draggable="true" data-node-type="http">
+                    <div class="node-icon action">🌐</div>
+                    <div class="node-name">HTTP Request</div>
+                </div>
+                <div class="node-item" draggable="true" data-node-type="email">
+                    <div class="node-icon action">✉️</div>
+                    <div class="node-name">Send Email</div>
+                </div>
+                <div class="node-item" draggable="true" data-node-type="slack">
+                    <div class="node-icon action">💬</div>
+                    <div class="node-name">Slack</div>
+                </div>
+            </div>
+
+            <div class="node-category">
+                <div class="category-title">Transform</div>
+                <div class="node-item" draggable="true" data-node-type="function">
+                    <div class="node-icon transform">⚡</div>
+                    <div class="node-name">Function</div>
+                </div>
+                <div class="node-item" draggable="true" data-node-type="filter">
+                    <div class="node-icon transform">🔍</div>
+                    <div class="node-name">Filter</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="canvas-container">
+            <div class="toolbar">
+                <button onclick="clearCanvas()">Clear All</button>
+                <button onclick="saveWorkflow()">Save</button>
+            </div>
+            
+            <div class="canvas" id="canvas">
+                <div class="drop-zone" id="dropZone"></div>
+                <svg>
+                    <defs>
+                        <marker id="arrowhead" markerWidth="10" markerHeight="7" 
+                               refX="9" refY="3.5" orient="auto">
+                            <polygon points="0 0, 10 3.5, 0 7" fill="#60a5fa" />
+                        </marker>
+                    </defs>
+                </svg>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let draggedElement = null;
+        let selectedNode = null;
+        let nodeCounter = 0;
+        let isDraggingNode = false;
+        let dragOffset = { x: 0, y: 0 };
+
+        const nodeTemplates = {
+            webhook: {
+                title: 'Webhook Trigger',
+                description: 'Triggers when webhook receives a request',
+                icon: '🔗',
+                type: 'trigger'
+            },
+            schedule: {
+                title: 'Schedule Trigger',
+                description: 'Triggers on a time-based schedule',
+                icon: '⏰',
+                type: 'trigger'
+            },
+            http: {
+                title: 'HTTP Request',
+                description: 'Make HTTP requests to external APIs',
+                icon: '🌐',
+                type: 'action'
+            },
+            email: {
+                title: 'Send Email',
+                description: 'Send emails via SMTP or service',
+                icon: '✉️',
+                type: 'action'
+            },
+            slack: {
+                title: 'Slack Message',
+                description: 'Send messages to Slack channels',
+                icon: '💬',
+                type: 'action'
+            },
+            function: {
+                title: 'Function',
+                description: 'Run custom JavaScript code',
+                icon: '⚡',
+                type: 'transform'
+            },
+            filter: {
+                title: 'Filter Data',
+                description: 'Filter items based on conditions',
+                icon: '🔍',
+                type: 'transform'
+            }
+        };
+
+        // Sidebar drag events
+        document.querySelectorAll('.node-item').forEach(item => {
+            item.addEventListener('dragstart', (e) => {
+                draggedElement = e.target;
+                e.dataTransfer.effectAllowed = 'copy';
+                e.dataTransfer.setData('text/plain', e.target.dataset.nodeType);
+            });
+        });
+
+        // Canvas drop events
+        const canvas = document.getElementById('canvas');
+        const dropZone = document.getElementById('dropZone');
+
+        canvas.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+            dropZone.classList.add('active');
+        });
+
+        canvas.addEventListener('dragleave', (e) => {
+            if (!canvas.contains(e.relatedTarget)) {
+                dropZone.classList.remove('active');
+            }
+        });
+
+        canvas.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('active');
+            
+            const nodeType = e.dataTransfer.getData('text/plain');
+            if (nodeType && nodeTemplates[nodeType]) {
+                createWorkflowNode(nodeType, e.clientX - canvas.offsetLeft, e.clientY - canvas.offsetTop);
+            }
+        });
+
+        function createWorkflowNode(type, x, y) {
+            const template = nodeTemplates[type];
+            const node = document.createElement('div');
+            node.className = 'workflow-node';
+            node.dataset.nodeId = `node-${++nodeCounter}`;
+            node.dataset.nodeType = type;
+            
+            node.style.left = `${x - 100}px`;
+            node.style.top = `${y - 50}px`;
+            
+            node.innerHTML = `
+                <div class="connection-point input-point"></div>
+                <div class="connection-point output-point"></div>
+                <div class="node-header">
+                    <div class="node-icon ${template.type}">${template.icon}</div>
+                    <div class="node-title">${template.title}</div>
+                </div>
+                <div class="node-description">${template.description}</div>
+            `;
+
+            // Add click event for selection
+            node.addEventListener('click', (e) => {
+                e.stopPropagation();
+                selectNode(node);
+            });
+
+            // Add drag functionality for workflow nodes
+            let isDragging = false;
+            let startX, startY, initialX, initialY;
+
+            node.addEventListener('mousedown', (e) => {
+                if (e.target.classList.contains('connection-point')) return;
+                
+                isDragging = true;
+                startX = e.clientX;
+                startY = e.clientY;
+                initialX = parseInt(node.style.left);
+                initialY = parseInt(node.style.top);
+                
+                node.classList.add('dragging');
+                selectNode(node);
+            });
+
+            document.addEventListener('mousemove', (e) => {
+                if (!isDragging || !node.classList.contains('dragging')) return;
+                
+                const deltaX = e.clientX - startX;
+                const deltaY = e.clientY - startY;
+                
+                node.style.left = `${initialX + deltaX}px`;
+                node.style.top = `${initialY + deltaY}px`;
+            });
+
+            document.addEventListener('mouseup', () => {
+                if (isDragging) {
+                    isDragging = false;
+                    node.classList.remove('dragging');
+                }
+            });
+
+            canvas.appendChild(node);
+        }
+
+        function selectNode(node) {
+            // Remove previous selection
+            document.querySelectorAll('.workflow-node.selected').forEach(n => {
+                n.classList.remove('selected');
+            });
+            
+            // Add selection to current node
+            node.classList.add('selected');
+            selectedNode = node;
+        }
+
+        // Click outside to deselect
+        canvas.addEventListener('click', (e) => {
+            if (e.target === canvas || e.target === dropZone) {
+                document.querySelectorAll('.workflow-node.selected').forEach(n => {
+                    n.classList.remove('selected');
+                });
+                selectedNode = null;
+            }
+        });
+
+        // Delete selected node with Delete key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Delete' && selectedNode) {
+                selectedNode.remove();
+                selectedNode = null;
+            }
+        });
+
+        function clearCanvas() {
+            const nodes = document.querySelectorAll('.workflow-node');
+            nodes.forEach(node => node.remove());
+            selectedNode = null;
+            nodeCounter = 0;
+        }
+
+        function saveWorkflow() {
+            const nodes = Array.from(document.querySelectorAll('.workflow-node')).map(node => ({
+                id: node.dataset.nodeId,
+                type: node.dataset.nodeType,
+                position: {
+                    x: parseInt(node.style.left),
+                    y: parseInt(node.style.top)
+                }
+            }));
+            
+            console.log('Workflow saved:', { nodes });
+            alert('Workflow saved! Check console for details.');
+        }
+
+        // Add some sample nodes on load
+        setTimeout(() => {
+            createWorkflowNode('webhook', 150, 100);
+            createWorkflowNode('function', 400, 100);
+            createWorkflowNode('email', 650, 100);
+        }, 100);
+    </script>
+</body>
+</html>
